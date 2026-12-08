@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   build:
+    name: Build Weekly Diet APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,9 +26,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android
-        uses: android-actions/setup-android@v3
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -36,18 +34,36 @@ jobs:
       - name: Install Android SDK
         shell: bash
         run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          test -n "$SDKMANAGER"
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "SDKMANAGER NOT FOUND"
+            exit 1
+          fi
+
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Extract project
         shell: bash
         run: |
           ZIP_FILE="$(find . -maxdepth 1 -name '*.zip' | head -n 1)"
-          test -n "$ZIP_FILE"
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Project ZIP not found"
+            exit 1
+          fi
+
           mkdir project
           unzip -q "$ZIP_FILE" -d project
+
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/project" >> "$GITHUB_ENV"
 
       - name: Build APK
@@ -60,3 +76,4 @@ jobs:
         with:
           name: Weekly-Diet-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
